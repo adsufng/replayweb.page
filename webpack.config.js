@@ -5,7 +5,6 @@ const path = require("path");
 const webpack = require("webpack");
 const { merge } = require("webpack-merge");
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
-const CopyPlugin = require("copy-webpack-plugin");
 const TerserPlugin = require("terser-webpack-plugin");
 const package_json = require("./package.json");
 const TsconfigPathsPlugin = require("tsconfig-paths-webpack-plugin");
@@ -167,13 +166,6 @@ const libConfig = (env, argv) => {
     utils: "./src/utils/index.ts",
   };
 
-  const extraPlugins = [];
-
-  const patterns = [
-    { from: "node_modules/@webrecorder/wabac/dist/sw.js", to: "sw.js" },
-  ];
-  extraPlugins.push(new CopyPlugin({ patterns }));
-
   /** @type {import('webpack').Configuration} */
   const config = {
     target: "web",
@@ -225,7 +217,6 @@ const libConfig = (env, argv) => {
         __VERSION__: JSON.stringify(package_json.version),
       }),
       new webpack.BannerPlugin(BANNER_TEXT),
-      ...extraPlugins,
     ],
 
     module: {
@@ -242,17 +233,6 @@ const browserConfig = (/*env, argv*/) => {
   const entry = {
     ui: "./src/index.ts",
   };
-
-  const extraPlugins = [];
-
-  //if (isDevServer) {
-  //  entry["sw"] = "@webrecorder/wabac/src/sw.js";
-  //} else {
-  const patterns = [
-    { from: "node_modules/@webrecorder/wabac/dist/sw.js", to: "sw.js" },
-  ];
-  extraPlugins.push(new CopyPlugin({ patterns }));
-  //}
 
   /** @type {import('webpack').Configuration} */
   const config = {
@@ -305,7 +285,6 @@ const browserConfig = (/*env, argv*/) => {
         __VERSION__: JSON.stringify(package_json.version),
       }),
       new webpack.BannerPlugin(BANNER_TEXT),
-      ...extraPlugins,
     ],
 
     module: {
@@ -315,9 +294,24 @@ const browserConfig = (/*env, argv*/) => {
   return merge(tsConfig, config);
 };
 
+const workerConfig = () =>
+  merge(tsConfig, {
+    name: "worker",
+    target: "webworker",
+    mode: "production",
+    // Serve the classic worker from the static directory without a dev-server client.
+    devServer: false,
+    devtool: false,
+    entry: { sw: "./src/worker.ts", "dist/sw": "./src/worker.ts" },
+    output: { path: __dirname, filename: "[name].js", publicPath: "/" },
+    optimization,
+    plugins: [new webpack.BannerPlugin(BANNER_TEXT)],
+  });
+
 module.exports = [
   libConfig,
   browserConfig,
+  workerConfig,
   electronMainConfig,
   electronPreloadConfig,
 ];
